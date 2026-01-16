@@ -1,0 +1,826 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Крестики-Нолики</title>
+    <script src="https://telegram.org/js/telegram-web-app.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            color: #fff;
+        }
+
+        .container {
+            max-width: 600px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+
+        .tabs {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 20px;
+            background: rgba(255, 255, 255, 0.1);
+            padding: 10px;
+            border-radius: 15px;
+            backdrop-filter: blur(10px);
+        }
+
+        .tab {
+            flex: 1;
+            padding: 12px;
+            background: transparent;
+            border: none;
+            color: rgba(255, 255, 255, 0.6);
+            border-radius: 10px;
+            cursor: pointer;
+            transition: all 0.3s;
+            font-size: 14px;
+        }
+
+        .tab.active {
+            background: rgba(255, 255, 255, 0.2);
+            color: #fff;
+        }
+
+        .page {
+            display: none;
+        }
+
+        .page.active {
+            display: block;
+        }
+
+        /* Игра */
+        .difficulty-selector {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 20px;
+        }
+
+        .difficulty-btn {
+            flex: 1;
+            padding: 15px;
+            background: rgba(255, 255, 255, 0.1);
+            border: 2px solid transparent;
+            border-radius: 10px;
+            color: #fff;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+
+        .difficulty-btn.active {
+            background: rgba(255, 255, 255, 0.2);
+            border-color: #fff;
+        }
+
+        .game-board {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 10px;
+            margin: 20px 0;
+            max-width: 400px;
+            margin-left: auto;
+            margin-right: auto;
+        }
+
+        .cell {
+            aspect-ratio: 1;
+            background: rgba(255, 255, 255, 0.15);
+            border: none;
+            border-radius: 15px;
+            font-size: 48px;
+            color: #fff;
+            cursor: pointer;
+            transition: all 0.3s;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .cell:hover:not(.taken) {
+            background: rgba(255, 255, 255, 0.25);
+            transform: scale(1.05);
+        }
+
+        .cell.taken {
+            cursor: not-allowed;
+        }
+
+        .stats {
+            display: flex;
+            justify-content: space-around;
+            margin-top: 20px;
+            padding: 20px;
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 15px;
+        }
+
+        .stat-item {
+            text-align: center;
+        }
+
+        .stat-value {
+            font-size: 24px;
+            font-weight: bold;
+        }
+
+        .stat-label {
+            font-size: 12px;
+            opacity: 0.7;
+            margin-top: 5px;
+        }
+
+        .reset-btn {
+            width: 100%;
+            padding: 15px;
+            background: rgba(255, 255, 255, 0.2);
+            border: none;
+            border-radius: 10px;
+            color: #fff;
+            font-size: 16px;
+            cursor: pointer;
+            margin-top: 20px;
+        }
+
+        .message {
+            text-align: center;
+            padding: 15px;
+            background: rgba(255, 255, 255, 0.15);
+            border-radius: 10px;
+            margin: 15px 0;
+            font-size: 18px;
+        }
+
+        /* Друзья */
+        .add-friend {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 20px;
+        }
+
+        .add-friend input {
+            flex: 1;
+            padding: 15px;
+            background: rgba(255, 255, 255, 0.1);
+            border: none;
+            border-radius: 10px;
+            color: #fff;
+            font-size: 16px;
+        }
+
+        .add-friend input::placeholder {
+            color: rgba(255, 255, 255, 0.5);
+        }
+
+        .add-friend button {
+            padding: 15px 25px;
+            background: rgba(255, 255, 255, 0.2);
+            border: none;
+            border-radius: 10px;
+            color: #fff;
+            cursor: pointer;
+        }
+
+        .friends-list, .leaderboard-list {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        .friend-item, .leader-item {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 15px;
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 10px;
+        }
+
+        .friend-info, .leader-info {
+            display: flex;
+            align-items: center;
+            gap: 15px;
+        }
+
+        .friend-avatar, .leader-rank {
+            width: 40px;
+            height: 40px;
+            background: rgba(255, 255, 255, 0.2);
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: bold;
+        }
+
+        .leader-rank {
+            font-size: 18px;
+        }
+
+        .friend-details, .leader-details {
+            display: flex;
+            flex-direction: column;
+        }
+
+        .friend-name, .leader-name {
+            font-weight: bold;
+        }
+
+        .friend-username, .leader-stats {
+            font-size: 12px;
+            opacity: 0.7;
+        }
+
+        .friend-stats {
+            text-align: right;
+        }
+
+        .friend-score {
+            font-size: 20px;
+            font-weight: bold;
+        }
+
+        .friend-wins {
+            font-size: 12px;
+            opacity: 0.7;
+        }
+
+        /* Профиль */
+        .profile-header {
+            text-align: center;
+            padding: 30px;
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 15px;
+            margin-bottom: 20px;
+        }
+
+        .profile-avatar {
+            width: 100px;
+            height: 100px;
+            background: rgba(255, 255, 255, 0.2);
+            border-radius: 50%;
+            margin: 0 auto 15px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 48px;
+            overflow: hidden;
+        }
+
+        .profile-avatar img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+        }
+
+        .profile-name {
+            font-size: 24px;
+            font-weight: bold;
+            margin-bottom: 5px;
+        }
+
+        .profile-username {
+            opacity: 0.7;
+            margin-bottom: 20px;
+        }
+
+        .profile-stats {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 15px;
+        }
+
+        .profile-stat {
+            background: rgba(255, 255, 255, 0.1);
+            padding: 20px;
+            border-radius: 10px;
+            text-align: center;
+        }
+
+        .profile-stat-value {
+            font-size: 32px;
+            font-weight: bold;
+            margin-bottom: 5px;
+        }
+
+        .profile-stat-label {
+            font-size: 14px;
+            opacity: 0.7;
+        }
+
+        /* Админ панель */
+        .admin-panel {
+            background: rgba(255, 100, 100, 0.2);
+            padding: 20px;
+            border-radius: 15px;
+            margin-top: 20px;
+        }
+
+        .admin-title {
+            font-size: 18px;
+            font-weight: bold;
+            margin-bottom: 15px;
+            text-align: center;
+        }
+
+        .admin-controls {
+            display: flex;
+            gap: 10px;
+        }
+
+        .admin-controls input {
+            flex: 1;
+            padding: 12px;
+            background: rgba(255, 255, 255, 0.1);
+            border: none;
+            border-radius: 8px;
+            color: #fff;
+        }
+
+        .admin-controls button {
+            padding: 12px 20px;
+            background: rgba(255, 255, 255, 0.2);
+            border: none;
+            border-radius: 8px;
+            color: #fff;
+            cursor: pointer;
+        }
+
+        .loading {
+            text-align: center;
+            padding: 20px;
+            opacity: 0.7;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="tabs">
+            <button class="tab active" onclick="switchTab('game')">🎮 Игра</button>
+            <button class="tab" onclick="switchTab('friends')">👥 Друзья</button>
+            <button class="tab" onclick="switchTab('profile')">👤 Профиль</button>
+            <button class="tab" onclick="switchTab('leaderboard')">🏆 Топ</button>
+        </div>
+
+        <!-- Игра -->
+        <div id="game" class="page active">
+            <div class="difficulty-selector">
+                <button class="difficulty-btn active" onclick="setDifficulty('easy')">Легко</button>
+                <button class="difficulty-btn" onclick="setDifficulty('medium')">Средне</button>
+                <button class="difficulty-btn" onclick="setDifficulty('hard')">Сложно</button>
+            </div>
+
+            <div class="game-board" id="gameBoard"></div>
+
+            <div id="gameMessage" class="message" style="display: none;"></div>
+
+            <button class="reset-btn" onclick="resetGame()">Новая игра</button>
+
+            <div class="stats">
+                <div class="stat-item">
+                    <div class="stat-value" id="winsCount">0</div>
+                    <div class="stat-label">Победы</div>
+                </div>
+                <div class="stat-item">
+                    <div class="stat-value" id="lossesCount">0</div>
+                    <div class="stat-label">Поражения</div>
+                </div>
+                <div class="stat-item">
+                    <div class="stat-value" id="drawsCount">0</div>
+                    <div class="stat-label">Ничья</div>
+                </div>
+                <div class="stat-item">
+                    <div class="stat-value" id="scoreCount">0</div>
+                    <div class="stat-label">Очки</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Друзья -->
+        <div id="friends" class="page">
+            <div class="add-friend">
+                <input type="text" id="friendUsername" placeholder="@username друга">
+                <button onclick="addFriend()">Добавить</button>
+            </div>
+            <div id="friendsList" class="friends-list">
+                <div class="loading">Загрузка...</div>
+            </div>
+        </div>
+
+        <!-- Профиль -->
+        <div id="profile" class="page">
+            <div class="profile-header">
+                <div class="profile-avatar" id="profileAvatar">👤</div>
+                <div class="profile-name" id="profileName">Загрузка...</div>
+                <div class="profile-username" id="profileUsername">@username</div>
+            </div>
+
+            <div class="profile-stats">
+                <div class="profile-stat">
+                    <div class="profile-stat-value" id="profileWins">0</div>
+                    <div class="profile-stat-label">Побед</div>
+                </div>
+                <div class="profile-stat">
+                    <div class="profile-stat-value" id="profileLosses">0</div>
+                    <div class="profile-stat-label">Поражений</div>
+                </div>
+                <div class="profile-stat">
+                    <div class="profile-stat-value" id="profileDraws">0</div>
+                    <div class="profile-stat-label">Ничьих</div>
+                </div>
+                <div class="profile-stat">
+                    <div class="profile-stat-value" id="profileScore">0</div>
+                    <div class="profile-stat-label">Очков</div>
+                </div>
+            </div>
+
+            <div id="adminPanel" style="display: none;">
+                <div class="admin-panel">
+                    <div class="admin-title">⚙️ Админ панель</div>
+                    <div class="admin-controls">
+                        <input type="number" id="adminUserId" placeholder="User ID">
+                        <input type="number" id="adminScore" placeholder="Новый счёт">
+                        <button onclick="updateUserScore()">Обновить</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Лидерборд -->
+        <div id="leaderboard" class="page">
+            <div id="leaderboardList" class="leaderboard-list">
+                <div class="loading">Загрузка...</div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const tg = window.Telegram.WebApp;
+        tg.expand();
+
+        const user = tg.initDataUnsafe?.user || {id: 123456, first_name: 'Test', username: 'testuser'};
+        const userId = user.id;
+
+        let board = ['', '', '', '', '', '', '', '', ''];
+        let currentPlayer = 'X';
+        let gameActive = true;
+        let difficulty = 'easy';
+        let userData = {};
+
+        // Инициализация
+        async function init() {
+            createBoard();
+            await loadUserData();
+            checkAdminStatus();
+        }
+
+        function createBoard() {
+            const boardEl = document.getElementById('gameBoard');
+            boardEl.innerHTML = '';
+            for (let i = 0; i < 9; i++) {
+                const cell = document.createElement('button');
+                cell.className = 'cell';
+                cell.onclick = () => makeMove(i);
+                boardEl.appendChild(cell);
+            }
+        }
+
+        async function loadUserData() {
+            try {
+                const res = await fetch(`/api/user/${userId}`);
+                if (res.ok) {
+                    userData = await res.json();
+                    updateStats();
+                    updateProfile();
+                }
+            } catch (e) {
+                console.error('Error loading user data:', e);
+            }
+        }
+
+        function updateStats() {
+            document.getElementById('winsCount').textContent = userData.wins || 0;
+            document.getElementById('lossesCount').textContent = userData.losses || 0;
+            document.getElementById('drawsCount').textContent = userData.draws || 0;
+            document.getElementById('scoreCount').textContent = userData.score || 0;
+        }
+
+        function updateProfile() {
+            document.getElementById('profileName').textContent = user.first_name;
+            document.getElementById('profileUsername').textContent = user.username ? `@${user.username}` : 'Нет username';
+            document.getElementById('profileWins').textContent = userData.wins || 0;
+            document.getElementById('profileLosses').textContent = userData.losses || 0;
+            document.getElementById('profileDraws').textContent = userData.draws || 0;
+            document.getElementById('profileScore').textContent = userData.score || 0;
+
+            if (user.photo_url) {
+                document.getElementById('profileAvatar').innerHTML = `<img src="${user.photo_url}" alt="Avatar">`;
+            } else {
+                document.getElementById('profileAvatar').textContent = user.first_name[0].toUpperCase();
+            }
+        }
+
+        function checkAdminStatus() {
+            // Здесь админ ID проверяется на бэкенде, но для UI можем показать панель
+            // В реальном приложении проверку нужно делать через API
+            const adminIds = []; // Заполните ID админов
+            if (adminIds.includes(userId)) {
+                document.getElementById('adminPanel').style.display = 'block';
+            }
+        }
+
+        function setDifficulty(level) {
+            difficulty = level;
+            document.querySelectorAll('.difficulty-btn').forEach(btn => btn.classList.remove('active'));
+            event.target.classList.add('active');
+            resetGame();
+        }
+
+        function makeMove(index) {
+            if (!gameActive || board[index] !== '') return;
+
+            board[index] = currentPlayer;
+            updateBoard();
+
+            if (checkWin(currentPlayer)) {
+                endGame('win');
+                return;
+            }
+
+            if (board.every(cell => cell !== '')) {
+                endGame('draw');
+                return;
+            }
+
+            currentPlayer = 'O';
+            setTimeout(botMove, 500);
+        }
+
+        function botMove() {
+            let move;
+
+            if (difficulty === 'easy') {
+                move = easyBot();
+            } else if (difficulty === 'medium') {
+                move = Math.random() < 0.5 ? hardBot() : easyBot();
+            } else {
+                move = hardBot();
+            }
+
+            board[move] = 'O';
+            updateBoard();
+
+            if (checkWin('O')) {
+                endGame('lose');
+                return;
+            }
+
+            if (board.every(cell => cell !== '')) {
+                endGame('draw');
+                return;
+            }
+
+            currentPlayer = 'X';
+        }
+
+        function easyBot() {
+            const available = board.map((v, i) => v === '' ? i : null).filter(v => v !== null);
+            return available[Math.floor(Math.random() * available.length)];
+        }
+
+        function hardBot() {
+            let bestScore = -Infinity;
+            let bestMove;
+
+            for (let i = 0; i < 9; i++) {
+                if (board[i] === '') {
+                    board[i] = 'O';
+                    let score = minimax(board, 0, false);
+                    board[i] = '';
+                    if (score > bestScore) {
+                        bestScore = score;
+                        bestMove = i;
+                    }
+                }
+            }
+
+            return bestMove;
+        }
+
+        function minimax(board, depth, isMaximizing) {
+            if (checkWin('O')) return 10 - depth;
+            if (checkWin('X')) return depth - 10;
+            if (board.every(cell => cell !== '')) return 0;
+
+            if (isMaximizing) {
+                let bestScore = -Infinity;
+                for (let i = 0; i < 9; i++) {
+                    if (board[i] === '') {
+                        board[i] = 'O';
+                        let score = minimax(board, depth + 1, false);
+                        board[i] = '';
+                        bestScore = Math.max(score, bestScore);
+                    }
+                }
+                return bestScore;
+            } else {
+                let bestScore = Infinity;
+                for (let i = 0; i < 9; i++) {
+                    if (board[i] === '') {
+                        board[i] = 'X';
+                        let score = minimax(board, depth + 1, true);
+                        board[i] = '';
+                        bestScore = Math.min(score, bestScore);
+                    }
+                }
+                return bestScore;
+            }
+        }
+
+        function checkWin(player) {
+            const wins = [
+                [0,1,2], [3,4,5], [6,7,8],
+                [0,3,6], [1,4,7], [2,5,8],
+                [0,4,8], [2,4,6]
+            ];
+
+            return wins.some(combination =>
+                combination.every(index => board[index] === player)
+            );
+        }
+
+        function updateBoard() {
+            const cells = document.querySelectorAll('.cell');
+            cells.forEach((cell, index) => {
+                cell.textContent = board[index];
+                cell.classList.toggle('taken', board[index] !== '');
+            });
+        }
+
+        async function endGame(result) {
+            gameActive = false;
+            const messages = {
+                win: '🎉 Вы победили!',
+                lose: '😢 Вы проиграли!',
+                draw: '🤝 Ничья!'
+            };
+
+            document.getElementById('gameMessage').textContent = messages[result];
+            document.getElementById('gameMessage').style.display = 'block';
+
+            try {
+                await fetch('/api/game_result', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({user_id: userId, result, difficulty})
+                });
+                await loadUserData();
+            } catch (e) {
+                console.error('Error saving result:', e);
+            }
+        }
+
+        function resetGame() {
+            board = ['', '', '', '', '', '', '', '', ''];
+            currentPlayer = 'X';
+            gameActive = true;
+            updateBoard();
+            document.getElementById('gameMessage').style.display = 'none';
+        }
+
+        function switchTab(tab) {
+            document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+            document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+
+            event.target.classList.add('active');
+            document.getElementById(tab).classList.add('active');
+
+            if (tab === 'friends') loadFriends();
+            if (tab === 'leaderboard') loadLeaderboard();
+            if (tab === 'profile') loadUserData();
+        }
+
+        async function addFriend() {
+            const username = document.getElementById('friendUsername').value.trim();
+            if (!username) return;
+
+            try {
+                const res = await fetch('/api/add_friend', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({user_id: userId, friend_username: username})
+                });
+
+                if (res.ok) {
+                    document.getElementById('friendUsername').value = '';
+                    loadFriends();
+                    tg.showAlert('Друг добавлен!');
+                } else {
+                    const data = await res.json();
+                    tg.showAlert(data.error || 'Ошибка');
+                }
+            } catch (e) {
+                tg.showAlert('Ошибка подключения');
+            }
+        }
+
+        async function loadFriends() {
+            const list = document.getElementById('friendsList');
+            list.innerHTML = '<div class="loading">Загрузка...</div>';
+
+            try {
+                const res = await fetch(`/api/friends/${userId}`);
+                const friends = await res.json();
+
+                if (friends.length === 0) {
+                    list.innerHTML = '<div style="text-align: center; opacity: 0.7; padding: 40px;">Друзей пока нет</div>';
+                    return;
+                }
+
+                list.innerHTML = friends.map(f => `
+                    <div class="friend-item">
+                        <div class="friend-info">
+                            <div class="friend-avatar">${f.first_name[0].toUpperCase()}</div>
+                            <div class="friend-details">
+                                <div class="friend-name">${f.first_name}</div>
+                                <div class="friend-username">@${f.username || 'no_username'}</div>
+                            </div>
+                        </div>
+                        <div class="friend-stats">
+                            <div class="friend-score">${f.score}</div>
+                            <div class="friend-wins">${f.wins} побед</div>
+                        </div>
+                    </div>
+                `).join('');
+            } catch (e) {
+                list.innerHTML = '<div style="text-align: center; opacity: 0.7;">Ошибка загрузки</div>';
+            }
+        }
+
+        async function loadLeaderboard() {
+            const list = document.getElementById('leaderboardList');
+            list.innerHTML = '<div class="loading">Загрузка...</div>';
+
+            try {
+                const res = await fetch('/api/leaderboard');
+                const leaders = await res.json();
+
+                list.innerHTML = leaders.map((l, i) => `
+                    <div class="leader-item">
+                        <div class="leader-info">
+                            <div class="leader-rank">${i + 1}</div>
+                            <div class="leader-details">
+                                <div class="leader-name">${l.first_name}</div>
+                                <div class="leader-stats">${l.wins} побед • ${l.score} очков</div>
+                            </div>
+                        </div>
+                    </div>
+                `).join('');
+            } catch (e) {
+                list.innerHTML = '<div style="text-align: center; opacity: 0.7;">Ошибка загрузки</div>';
+            }
+        }
+
+        async function updateUserScore() {
+            const targetUserId = document.getElementById('adminUserId').value;
+            const newScore = document.getElementById('adminScore').value;
+
+            if (!targetUserId || !newScore) return;
+
+            try {
+                const res = await fetch('/api/admin/update_score', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({
+                        admin_id: userId,
+                        user_id: parseInt(targetUserId),
+                        score: parseInt(newScore)
+                    })
+                });
+
+                if (res.ok) {
+                    tg.showAlert('Счёт обновлён!');
+                    document.getElementById('adminUserId').value = '';
+                    document.getElementById('adminScore').value = '';
+                } else {
+                    tg.showAlert('Ошибка обновления');
+                }
+            } catch (e) {
+                tg.showAlert('Ошибка подключения');
+            }
+        }
+
+        init();
+    </script>
+</body>
+</html>
